@@ -52,7 +52,7 @@ int32_t sesPrpStart_Example(int32_t portC) {
 #endif
 
     int32_t lreDupListResideMaxTime = 161;
-    rv = SES_PrpStart(redundancyType, danpDevice, &lrePorts_p, &rbInterlinkPorts_p, &lreMacAddress, lreDupListResideMaxTime);
+    rv = SES_PrpStart(danpDevice, &lrePorts_p, &rbInterlinkPorts_p, lreMacAddress, lreDupListResideMaxTime);
 
     return rv;
 }
@@ -83,7 +83,7 @@ int32_t sesPrpRedboxStart_Example(int32_t portC) {
 
     int32_t lreDupListResideMaxTime = 161;
 
-    rv = SES_PrpStart(redundancyType, danpDevice, &lrePorts_p, &rbInterlinkPorts_p, &lreMacAddress, lreDupListResideMaxTime);
+    rv = SES_PrpStart(danpDevice, &lrePorts_p, &rbInterlinkPorts_p, lreMacAddress, lreDupListResideMaxTime);
 
     return rv;
 }
@@ -113,7 +113,7 @@ int32_t sesPrpRedboxStartVlan_Example(int32_t portC) {
     printf("SES_SetVlanPortType 5 :: %d\n", SES_SetVlanPortType(SES_macPort5, 10, 20, 4, SES_vlanTrunk)); 
 
 
-    rv = SES_PrpStart(redundancyType, danpDevice, &lrePorts_p, &rbInterlinkPorts_p, &lreMacAddress, lreDupListResideMaxTime);
+    rv = SES_PrpStart(redundancyType, danpDevice, &lrePorts_p, &rbInterlinkPorts_p, lreMacAddress);
 
     return rv;
 }
@@ -143,7 +143,7 @@ int32_t sesHsrStart_Example(int32_t portC) {
 
     int32_t lreDupListResideMaxTime = 161;
 
-    rv = SES_HsrStart(redundancyType, lreSwitchingEndNode, &lrePorts_p, &rbInterlinkPorts_p, &lreMacAddress, lreDupListResideMaxTime);
+    rv = SES_HsrStart(lreSwitchingEndNode, &lrePorts_p, &rbInterlinkPorts_p, lreMacAddress, lreDupListResideMaxTime, MIB_PRP_HSR_partialStatistics);
 
     return rv;
 }
@@ -179,7 +179,7 @@ int32_t sesHsrRedboxStart_Example(int32_t portC) {
 
     int32_t lreDupListResideMaxTime = 161;
 
-    rv = SES_HsrStart(redundancyType, lreSwitchingEndNode, &lrePorts_p, &rbInterlinkPorts_p, &lreMacAddress, lreDupListResideMaxTime);
+    rv = SES_HsrStart(lreSwitchingEndNode, &lrePorts_p, &rbInterlinkPorts_p, &lreMacAddress, lreDupListResideMaxTime, MIB_PRP_HSR_partialStatistics);
 
     return rv;
 }
@@ -367,6 +367,39 @@ int32_t sesGetLreProxyNodesEntry_Example(void) {
     printf("*******************************************\n"); 
     return rv; 
 }
+
+void checkRedundancyNodeType_Example(void) {
+	int32_t rv = 0;
+	MIB_PRP_HSR_lreStatus_t lreStatus_p;
+	rv = SES_GetLreStatus(&lreStatus_p);
+
+	if (rv < 0) {
+		printf("Error retrieving LRE status: %d\n", rv);
+		return;
+	}
+
+    //printf("lreSwitchingEndNode :: %d\n", lreStatus_p.lreSwitchingEndNode);
+
+	switch (lreStatus_p.lreSwitchingEndNode) {
+	case MIB_PRP_HSR_hsrRedboxSan:
+		//printf("Redundancy Type: MIB_PRP_HSR_hsrRedboxSan\n");
+        sesGetLreNodesEntry_Example();
+        sesGetLreProxyNodesEntry_Example();
+		break;
+	case MIB_PRP_HSR_hsrNode:
+		//printf("Redundancy Type: HSR\n");
+        sesGetLreNodesEntry_Example();
+		break;
+	case MIB_PRP_HSR_prpNode:
+		//printf("Redundancy Type: PRP\n");
+        sesGetLreNodesEntry_Example();
+		break;
+	default:
+		printf("Redundancy Type: Unknown (%d)\n", lreStatus_p.lreRedundancyType);
+		break;
+	}
+}
+
 
 /* Set Supervision Frame MAC Address for PRP or HSR */
 int32_t sesSetSupervisionFrameMAC_Example(void) {

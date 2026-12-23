@@ -19,6 +19,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stddef.h>
 #include "SES_example_switch.h"
 #include "SES_switch.h"
 #include "SES_psfp.h"
@@ -38,7 +39,7 @@ int32_t sesGetUnicastMissReturn_Example(void) {
 	bool txFilterValid;
 	uint8_t rxFilter;
 	bool rxFilterValid;
-	rv = SES_GetUnicastMissReturn(mac, &portMap, &cutThrough, &lookupDone, &txFilter, &txFilterValid, &rxFilter, &rxFilterValid);
+	rv = SES_GetUnicastMissReturn(mac, &portMap,false, &cutThrough, &lookupDone, &txFilter, &txFilterValid, &rxFilter, &rxFilterValid);
 	return rv;
 }
 
@@ -57,12 +58,12 @@ int32_t sesSetUnicastMissReturn_Example(void) {
 	bool cutThrough = false;
 
 	/* No further lookup required */
-	uint8_t lookupDone = 11;
+	uint8_t lookupDone = 0x03;
 	uint8_t txFilter = 0;
 	bool txFilterValid = false;
 	uint8_t rxFilter = 0;
 	bool rxFilterValid = false;
-	rv = SES_SetUnicastMissReturn(mac, portMap, cutThrough, lookupDone, txFilter, txFilterValid, rxFilter, rxFilterValid);
+	rv = SES_SetUnicastMissReturn(mac, portMap, false, cutThrough, lookupDone, txFilter, txFilterValid, rxFilter, rxFilterValid);
 	return rv;
 }
 
@@ -92,6 +93,75 @@ int32_t sesAddSimpleStaticEntry_Example(void) {
 	uint16_t portMap = 0x10; 
 	rv = SES_AddStaticTableEntry(&macAddr, vlanId, portMap);
 	return rv;
+}
+
+/* Install a static entry for a user supplied MAC and port map (VLAN 1), then read it back */
+void sesInstallStaticEntry_Example(void) {
+	char input[64];
+	unsigned int m[6];
+	unsigned int portMapIn;
+	uint8_t macAddr[6];
+	uint8_t macMask[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+	int index = 0;
+	int32_t rv;
+
+	printf("Enter MAC address (XX:XX:XX:XX:XX:XX) :: ");
+	if (scanf("%63s", input) != 1 ||
+		sscanf(input, "%2x%*[:-]%2x%*[:-]%2x%*[:-]%2x%*[:-]%2x%*[:-]%2x",
+			&m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) != 6) {
+		printf("Invalid MAC address\n");
+		return;
+	}
+	for (int i = 0; i < 6; i++) {
+		macAddr[i] = (uint8_t)m[i];
+	}
+
+	printf("Enter egress port map in hex (bit0 = Port 0 ... bit5 = Port 5, e.g. 3F) :: ");
+	if (scanf("%x", &portMapIn) != 1 || portMapIn == 0 || portMapIn > 0x3F) {
+		printf("Invalid port map\n");
+		return;
+	}
+
+	rv = SES_AddStaticTableEntryEx(0, macAddr, macMask, 1, SES_DYNTBL_VLAN_EXACT_MATCH, 0, 0, 0, 0,
+		SES_dynamicTblLookupSrc, (uint8_t)portMapIn, 0, 0, 0, 0, 0, dynamicTblNoSequenceOp, 0,
+		SES_IGNORE_FIELD, SES_IGNORE_FIELD, &index);
+	if (rv != SES_OK) {
+		printf("Installing static entry failed, error %d\n", rv);
+		return;
+	}
+
+	uint8_t rdMac[6], rdMask[6], rdPortMap;
+	uint16_t rdVlan, rdVlanMask;
+	int srcEntry, override, srcOverride, hsrPrpSup, sendToAE, danp, cutThrough;
+	int synTs, localTs, rxSeqSet, txFilter, rxFilter;
+	SES_dynTblLookup_t lookupType;
+	SES_dynTblSeqMgmt_t seqMgmt;
+
+	rv = SES_ReadStaticTableEntry(index, rdMac, rdMask, &rdVlan, &rdVlanMask, &srcEntry, &override,
+		&srcOverride, &hsrPrpSup, &lookupType, &rdPortMap, &sendToAE, &danp, &cutThrough,
+		&synTs, &localTs, &seqMgmt, &rxSeqSet, &txFilter, &rxFilter);
+	if (rv != SES_OK) {
+		printf("Static entry installed at index %d, but read back failed, error %d\n", index, rv);
+		return;
+	}
+
+	printf("\n------------------ Static Entry Installed ------------------\n");
+	printf("Index            :: %d\n", index);
+	printf("MAC              :: %02X:%02X:%02X:%02X:%02X:%02X\n", rdMac[0], rdMac[1], rdMac[2], rdMac[3], rdMac[4], rdMac[5]);
+	printf("MAC mask         :: %02X:%02X:%02X:%02X:%02X:%02X\n", macMask[0], macMask[1], macMask[2], macMask[3], macMask[4], macMask[5]);
+	printf("VLAN ID / mask   :: %u / 0x%03X\n", rdVlan, rdVlanMask);
+	printf("Port map         :: 0x%02X\n", rdPortMap);
+	printf("Source entry     :: %d\n", srcEntry);
+	printf("Override         :: %d\n", override);
+	printf("Source override  :: %d\n", srcOverride);
+	printf("HSR/PRP superv.  :: %d\n", hsrPrpSup);
+	printf("Lookup type      :: %d\n", (int)lookupType);
+	printf("Send to AE       :: %d\n", sendToAE);
+	printf("DANP             :: %d\n", danp);
+	printf("Cut through      :: %d\n", cutThrough);
+	printf("Sequence mgmt    :: %d\n", (int)seqMgmt);
+	printf("Rx sequence set  :: %d\n", rxSeqSet);
+	printf("Tx / Rx filter   :: %d / %d\n", txFilter, rxFilter);
 }
 
 void sesAddStaticTableEntryEx_Example(void) {
@@ -172,8 +242,80 @@ void sesReadStaticEntry_Example(void) {
 
 }
 
-//==================================Reading Dynamic Table=================================
+/*Example to Set Cut Through Min Byte Count*/ //-----------------------------------
+void sesCutThroughMinByteCount_Example(void) {
 
+	uint8_t minByteCount;
+	SES_GetCutThroughMinByteCount(SES_macPort0, &minByteCount);
+	printf("Cut Through Minimum Byte Count: %d\n", minByteCount);
+	minByteCount = 0x10;
+	printf("Setting Cut Through Minimum Byte Count to 16 : %d\n", SES_SetCutThroughMinByteCount(SES_macPort0, minByteCount));
+}
+
+
+/* Read the statistics of every port MAC (Port 0 - Port 5) and print them as one table */
+void sesGetStatistics_Example(void) {
+	#define STAT_PORTS 6
+	SES_statistic_t stat[STAT_PORTS];
+	bool valid[STAT_PORTS];
+
+	for (int port = 0; port < STAT_PORTS; port++) {
+		memset(&stat[port], 0, sizeof(stat[port]));
+		valid[port] = (SES_OK == SES_GetStatistics((SES_mac_t)(SES_macPort0 + port), &stat[port], sizeof(stat[port])));
+	}
+
+	static const struct {
+		const char *name;
+		size_t offset;
+	} rows[] = {
+		{ "rxByte",       offsetof(SES_statistic_t, rxByte) },
+		{ "rxUnicast",    offsetof(SES_statistic_t, rxUnicast) },
+		{ "rxBroadcast",  offsetof(SES_statistic_t, rxBroadcast) },
+		{ "rxMulticast",  offsetof(SES_statistic_t, rxMulticast) },
+		{ "rxAlignError", offsetof(SES_statistic_t, rxAlignError) },
+		{ "rxFcsError",   offsetof(SES_statistic_t, rxFcsError) },
+		{ "rxLargeError", offsetof(SES_statistic_t, rxLargeError) },
+		{ "rxMacError",   offsetof(SES_statistic_t, rxMacError) },
+		{ "txByte",       offsetof(SES_statistic_t, txByte) },
+		{ "txUnicast",    offsetof(SES_statistic_t, txUnicast) },
+		{ "txBroadcast",  offsetof(SES_statistic_t, txBroadcast) },
+		{ "txMulticast",  offsetof(SES_statistic_t, txMulticast) },
+		{ "txSingleColl", offsetof(SES_statistic_t, txSingleColl) },
+		{ "txMultiColl",  offsetof(SES_statistic_t, txMultiColl) },
+		{ "txExcessColl", offsetof(SES_statistic_t, txExcessColl) },
+		{ "txLateColl",   offsetof(SES_statistic_t, txLateColl) },
+		{ "txDeferred",   offsetof(SES_statistic_t, txDeferred) },
+		{ "txMacError",   offsetof(SES_statistic_t, txMacError) },
+	};
+
+	printf("\n%-14s", "Counter");
+	for (int port = 0; port < STAT_PORTS; port++) {
+		char hdr[16];
+		snprintf(hdr, sizeof(hdr), "Port %d", port);
+		printf("%12s", hdr);
+	}
+	printf("\n");
+	for (int i = 0; i < 14 + 12 * STAT_PORTS; i++) {
+		putchar('-');
+	}
+	printf("\n");
+
+	for (size_t r = 0; r < sizeof(rows) / sizeof(rows[0]); r++) {
+		printf("%-14s", rows[r].name);
+		for (int port = 0; port < STAT_PORTS; port++) {
+			if (valid[port]) {
+				printf("%12u", *(const uint32_t *)((const uint8_t *)&stat[port] + rows[r].offset));
+			}
+			else {
+				printf("%12s", "N/A");
+			}
+		}
+		printf("\n");
+	}
+	#undef STAT_PORTS
+}
+
+//==================================Reading Dynamic Table=================================
 
 /*The SES_ReadDynamicTable() API supports reading back the full contents of
 the dynamic table and supports a maximum of 50 table entries per call.
@@ -236,24 +378,6 @@ void sesReadDynamicTable_Example(void) {
 	}
 }
 
-/*Retrieve Port Statistics*/
-void sesGetStatistics_Example(void) {
-
-	SES_mac_t mac = SES_macPort0;
-	SES_statistic_t stat_p;
-
-	printf("Get Port Statistics :: %d\n", SES_GetStatistics(mac, &stat_p, sizeof(stat_p)));
-
-	printf("RxByte :: %d\n", stat_p.rxByte);
-	printf("rxUnicast :: %d\n", stat_p.rxUnicast);
-	printf("rxBroadcast :: %d\n", stat_p.rxBroadcast);
-
-	printf("txByte :: %d\n", stat_p.txByte);
-	printf("txUnicast :: %d\n", stat_p.txUnicast);
-	printf("txBroadcast :: %d\n", stat_p.txBroadcast);
-	printf("txMacError :: %d\n", stat_p.txMacError);
-
-}
 
 
 void sesSwitch_Example(void) {
@@ -350,7 +474,7 @@ int32_t sesUpdateExtendedTable_Example(void){
 	
 	/* new port map for the route */
 	portMap = 0x0010;
-	rv = SES_SetExtendedLookupEntryPortMap(routeNum, portMap);
+	rv = SES_SetExtendedLookupEntryPortMap(routeNum, portMap, false);
 
 	return rv;
 }

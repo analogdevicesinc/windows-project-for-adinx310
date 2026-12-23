@@ -34,6 +34,12 @@ void sesReadDynamicTable_Example(void);
 void sesGetStatistics_Example(void);
 
 /**
+ * @brief Install a static entry for a MAC address entered by the user
+ * @return None
+ */
+void sesInstallStaticEntry_Example(void);
+
+/**
  * @brief Installing extended Static table entry
  * @return None
  */
@@ -98,6 +104,13 @@ int32_t sesEthertypeReprioritizationStaticTable_Example(void);
  * @return None
  */
 void sesUpdateMACAddress_Example(void);
+
+
+/**
+ * @brief Set Cut Through Minimum Byte Count
+ * @return None
+ */
+void sesCutThroughMinByteCount_Example(void);
 
 
 #endif /* INC_SES_TEST_SWITCH_H_ */

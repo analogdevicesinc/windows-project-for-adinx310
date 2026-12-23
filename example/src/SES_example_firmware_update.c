@@ -21,9 +21,7 @@
 #include "SES_codes.h"
 #include "SES_debug.h"
 
-extern uint8_t SES_firmware_g[];
 extern uint32_t SES_firmwareLength_g;
-extern uint8_t SES_bootloader_g[];
 extern uint32_t SES_bootloaderLength_g;
 
 void sesImageLoaderCallback_Example(uint8_t status);

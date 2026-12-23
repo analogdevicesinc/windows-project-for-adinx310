@@ -22,15 +22,34 @@
 #include "SES_interface_management.h"
 #include "SES_configuration.h"
 #include "SES_codes.h"
+#include "SES_example_time_synchronization.h"
+#include "SES_example_switch.h"
+
+
+int32_t getPorts() {
+
+	SES_interfaceDescriptor_t interfaceArray[SES_MAX_INTERFACES];
+	SES_MX_GetInterfaces((sesID_t) 0, &interfaceArray, sizeof(interfaceArray));
+	printf("Number of Ports %d\n", interfaceArray[0].numPorts);
+	return interfaceArray[0].numPorts;
+	
+}
 
 
 /*SES Configuration code*/
 int32_t sesConfig(void) {
 
 	int32_t rv;
+	int32_t boardType;
+	int32_t numPorts;
 	uint8_t sesPrimaryMac[6] = SES_PRIMARY_MAC;
 	int interfaceId = NULL;
 	sesID_t deviceId = NULL;
+
+	printf("ADINx310 Configuration Started\n");
+	printf("Enter the ADINx310 details\n 1: For ADIN6310 or ADIN3310\n 2: For Field Switch\n");
+	scanf("%d", &boardType);
+	
 
 	/*
 	*Port configuration for ADIN6310
@@ -70,9 +89,9 @@ int32_t sesConfig(void) {
 	*/
 #ifdef ENABLE_SPI
 	SES_driverFunctions_t driverFunctions = {
-	.init_p = SES_PORT_SPI_Init,
-	.release_p = SES_PORT_SPI_Release,
-	.sendMessage_p = SES_PORT_SPI_SendMessage
+		.init_p = SES_PORT_SPI_Init,
+		.release_p = SES_PORT_SPI_Release,
+		.sendMessage_p = SES_PORT_SPI_SendMessage
 	};
 
 	SES_PORT_ft4222InitParams_t initParameter = {
@@ -87,17 +106,25 @@ int32_t sesConfig(void) {
 		if (rv == SES_PORT_OK) {
 			rv = SES_AddDevice(interfaceId, sesPrimaryMac, &deviceId);
 			if (rv == SES_PORT_OK) {
-				if (FIELD_SWITCH)
-					rv = SES_InitializePorts(SES_PORT_COUNT, portConfigurationFieldSwitch);
-				else if (SES_PORT_COUNT == 6)
-					rv = SES_InitializePorts(SES_PORT_COUNT, portConfiguration6310);
-				else
-					rv = SES_InitializePorts(SES_PORT_COUNT, portConfiguration3310);
+				numPorts = getPorts();
+				if (boardType == 2) {
+					printf("Field Switch Board Configuration Over Ethernet\n");
+					rv = SES_InitializePorts(6, portConfigurationFieldSwitch);
+				}
+				else if (boardType == 1) {
+					if (numPorts == 6) {
+						printf("ADIN6310 Configuration Over Ethernet\n");
+						rv = SES_InitializePorts(numPorts, portConfiguration6310);
+					}
+					else {
+						printf("ADIN3310 Configuration Over Ethernet\n");
+						rv = SES_InitializePorts(numPorts, portConfiguration3310);
+					}
+				}
 
-}
 			}
 		}
-		
+	}
 	
 #else 
 	/*
@@ -112,21 +139,27 @@ int32_t sesConfig(void) {
 		.sendMessage_p = SES_PORT_ETH_SendMessage,
 		.updateFilter_p = SES_PORT_ETH_UpdateFilter
 	};
-	printf("SES Configuration Over Ethernet\n");
+	
 	rv = SES_Init();
 	if (rv == SES_PORT_OK) {
 		rv = SES_AddHwInterface(hostMac, &driverFunctions, &interfaceId);
 		if (rv == SES_PORT_OK) {
 			rv = SES_AddDevice(interfaceId, sesPrimaryMac, &deviceId);
 			if (rv == SES_PORT_OK) {
-
-				if (FIELD_SWITCH) {
+				numPorts = getPorts();
+				if (boardType == 2) {
+					printf("Field Switch Board Configuration Over Ethernet\n");
 					rv = SES_InitializePorts(6, portConfigurationFieldSwitch);
 				}
-				else if (SES_PORT_COUNT == 6)
-					rv = SES_InitializePorts(SES_PORT_COUNT, portConfiguration6310);
-				else
-					rv = SES_InitializePorts(SES_PORT_COUNT, portConfiguration3310);
+				else if (boardType == 1) {
+					if(numPorts == 6) {
+						printf("ADIN6310 Configuration Over Ethernet\n");
+						rv = SES_InitializePorts(numPorts, portConfiguration6310);
+					}else{
+						printf("ADIN3310 Configuration Over Ethernet\n");
+						rv = SES_InitializePorts(numPorts, portConfiguration3310);
+					}
+				}
 			}
 		}
 	}
@@ -136,8 +169,6 @@ int32_t sesConfig(void) {
 }
 
 /*SES Configuration code*/
-
-
 void sesGetAppInfo_Example() {
 
 	SES_appInfo_t appInfo;
@@ -152,7 +183,7 @@ void sesGetAppInfo_Example() {
 
 }
 
-void sesProtocolInitialization_Example(void) {
+void sesProtocolInitializationConfig_h_Example(void) {
 
 	int input;
 
@@ -251,28 +282,213 @@ void sesProtocolInitialization_Example(void) {
 		sesUpdateMACAddress_Example();
 	}
 
-	if (TIME_SYNC) {
+}
+
+void sesProtocolInitialization_Example(int protoSel) {
+
+	int input;
+	int exampleSelection;
+	int redundancyType = 0;
+
+	switch (protoSel) {
+
+	case 1:
+		printf("Configuring ADINx310 in Default settings\n");
 		
+		if (sesLldpInit_Example() != SES_OK) {
+			printf("Error initializing LLDP\n");
+		}else
+			printf("Initializing LLDP :: Success\n");
+		
+		if (sesSingleASPtpInstance_Example() != SES_OK) {
+			printf("Error initializing Time Synchronization (AS2020)\n");
+		}else
+			printf("Initializing Time Synchronization (AS2020) :: Success\n");	
+		
+		if (sesMstpStackStart_Example() != SES_OK) {
+			printf("Error initializing MSTP\n");
+		}else
+			printf("Initializing MSTP :: Success\n");
+
 		while (1) {
 			printf("\n");
-			printf("*----------------Time Synch Read prameters  ------------- :: \n");
-			
-			printf("1: Read Port Specific Parameters \n");
+			printf("*---------------- Switch Configuration options with default settings ------------- :: \n");
+			printf("1: Read PTP Port Specific Parameters \n");
 			printf("2: Read CMLDS Specific Parameters  \n");
+			printf("3: Installing Static Entry \n");
+			printf("4: Read Port Statistics \n");
+			printf("5: Read Dynamic Table\n");
 			printf("9: Exit\n");
 			scanf("%d", &input);
-
 			printf("Option Entered ::%d\n", input);
 			
-			if (input == 9) {
-				break;
+			if(input == 9) {
+				return;
 			}
-			else {
-				sesGetPtpParameters_Example(input);
+
+			switch (input) {
+				case 1:
+					sesGetPtpParameters_Example(1);
+					break;
+				case 2:
+					sesGetPtpParameters_Example(2);
+					break;
+				case 3:
+					sesInstallStaticEntry_Example();
+					break;
+				case 4:
+					sesGetStatistics_Example();
+					break;
+				case 5:
+					sesReadDynamicTable_Example();
+					break;
+				default:
+					printf("Invalid option entered\n");
+					break;
+			}
+			
+		}
+
+	case 2:
+
+		int32_t PortC = 0;
+
+		printf("Redundancy Protocol initialization \n");
+		printf("Select Redundancy Protocol:\n 1: PRP\n 2: PRP Redbox\n 3: HSR\n 4: HSR Redbox\n");
+
+		scanf("%d", &input);
+		redundancyType = input;
+		switch (input) {
+
+		case 1:
+			printf("Initializing PRP :; %d \n", sesPrpStart_Example(PortC));
+			break;
+		case 2:
+			printf("Initializing PRP Redbox :: %d\n", sesPrpRedboxStart_Example(PortC));
+			break;
+
+		case 3:
+			printf("Initializing HSR :: %d\n", sesHsrStart_Example(PortC));
+			break;
+
+		case 4:
+			printf("Initializing HSR Redbox :: %d\n", sesHsrRedboxStart_Example(PortC));
+			break;
+
+		default:
+			printf("Invalid option entered\n");
+			break;
+		}
+
+		while (1) {
+			printf("\n");
+			printf("*---------------- Switch Configuration options with HSR/PRP ------------- :: \n");
+			printf("1: Read Node Entries \n");
+			printf("2: Read Port Statistics \n");
+			printf("3: Installing Static Entry \n");
+			if (redundancyType == 3) {
+				printf("4: PTP examples with HSR\n");
+			}
+			else if (redundancyType == 1) {
+				printf("5: PTP example with PRP\n");
+			}
+			printf("9: Exit\n");
+			scanf("%d", &input);
+			printf("Option Entered ::%d\n", input);
+
+			if (input == 9) {
+				return;
+			}
+
+			switch(input) {
+				case 1:
+					checkRedundancyNodeType_Example();
+					break;
+				case 2:
+					sesGetStatistics_Example();
+					break;
+				case 3:
+					sesInstallStaticEntry_Example();
+					break;
+				case 4:
+					if (redundancyType != 3) {
+						printf("PTP examples are available only for HSR, not Redbox modes.\n");
+						break;
+					}
+
+					printf("Select HSR PTP example:\n");
+					printf("1: PIP L3E2E Hybrid Clock (TC+OC)\n");
+					printf("2: PIP L2P2P Hybrid Clock (TC+OC)\n");
+					printf("3: PIP L3E2E Hybrid Clock (TC+BC)\n");
+					printf("4: PIP L2P2P Hybrid Clock (TC+BC)\n");
+					printf("5: PIP L3E2E Transparent Clock\n");
+					printf("6: PIP L2P2P Transparent Clock\n");
+					printf("7: PUP Hybrid Clock (TC+OC)\n");
+					printf("8: PUP Hybrid Clock (TC+BC)\n");
+					printf("9: Back\n");
+					printf("Option Entered :: ");
+					if (scanf("%d", &exampleSelection) != 1) {
+						printf("Invalid option entered\n");
+						break;
+					}
+
+					switch (exampleSelection) {
+					case 1:
+						Ses_doublyAttachedTransparentandOrdinaryClock_HSR();
+						break;
+					case 2:
+						Ses_doublyAttachedTransparentandOrdinaryClock_P2P_HSR();
+						break;
+					case 3:
+						Ses_doublyAttachedTransparentBoundaryClock_HSR();
+						break;
+					case 4:
+						Ses_doublyAttachedTransparentBoundaryClock_P2P_HSR();
+						break;
+					case 5:
+						Ses_doublyAttachedTransparentClock_HSR();
+						break;
+					case 6:
+						Ses_doublyAttachedTransparentClock_P2P_HSR();
+						break;
+					case 7:
+						sesPowerUtilityProfile_TC_OC_Example();
+						break;
+					case 8:
+						sesPowerUtilityProfile_TC_BC_Example();
+						break;
+					case 9:
+						break;
+					default:
+						printf("Invalid option entered\n");
+						break;
+					}
+					break;
+				case 5:
+					if (redundancyType == 1) {
+						Ses_DoublyAttachedOrdinaryClock_PRP();
+					}
+					else {
+						printf("PTP examples are available only for PRP, not Redbox modes.\n");
+					}
+					break;
+				default:
+					printf("Invalid option entered\n");
+					break;
 			}
 
 		}
+	
+	
+case 3: 
+	printf("Configuring the Switch as per configuration.h\n");
+	sesProtocolInitializationConfig_h_Example();
+	break;
+
+default:
+		printf("ERROR: Wrong input, please check SES_configuration.h!!!\n");
+		break;
 
 	}
-		
+
 }

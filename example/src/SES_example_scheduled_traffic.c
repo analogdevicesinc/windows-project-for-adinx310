@@ -83,7 +83,7 @@ int32_t sesScheduledTrafficTimer_Example(void) {
 	gateParam.admin_base_time.nanoseconds = 0;
 
 	rv = SES_QbvSetGateParameters(portNumber, &gateParam);
-	printf("ses_test_scheduled_traffic_timer_example error code = %d\n\r", rv);
+	printf("sesScheduledTrafficTimer_Example :: %d\n\r", rv);
 	return rv;
 }
 
@@ -117,7 +117,7 @@ int32_t sesScheduledTrafficCycleTime_Example(void) {
 	gateParam.admin_base_time.nanoseconds = 0;
 
 	rv = SES_QbvSetGateParameters(portNumber, &gateParam);
-	printf("ses_test_scheduled_traffic_cycle_time_example error code = %d\n\r", rv);
+	printf("sesScheduledTrafficCycleTime_Example :: %d\n\r", rv);
 	return rv;
 }
 
@@ -150,7 +150,7 @@ int32_t sesScheduledTrafficGuardBand_Example(void) {
 	gateParam.admin_base_time.nanoseconds = 0;
 
 	rv = SES_QbvSetGateParameters(portNumber, &gateParam);
-	printf("ses_test_scheduled_traffic_guard_band_example error code = %d\n\r", rv);
+	printf("sesScheduledTrafficGuardBand_Example :: %d\n\r", rv);
 	Sleep(500);
 	return rv;
 }
@@ -161,8 +161,7 @@ int32_t sesScheduledTraffic_Main(void) {
 
 	rv = sesQbvGetQueueMaxSduTable_Example();
 	rv = sesQbvSetQueueMaxSduTable_Example();
-	printf("rv - %d \n", rv);
-	printf("ses_test_preemption_main error code = %d\n\r", rv);
+	printf("sesScheduledTraffic_Main :: %d\n\r", rv);
 	return rv;
 }
 

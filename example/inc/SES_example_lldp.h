@@ -23,7 +23,7 @@
   * @brief Initialize LLDP stack.
   * @param[in] None
   */
-void sesLldpInit_Example(void);
+int32_t sesLldpInit_Example(void);
 
 /**
  * @brief Trigger a (nearly) immediate LLDP transmit on the specified port.

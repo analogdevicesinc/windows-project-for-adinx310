@@ -23,14 +23,14 @@
 
 /**
  * @brief Creates the PTP Test instance.
- * @return None
+ * @return int32_t SES return status code
  */
-void sesSingleASPtpInstance_Example(void);
+int32_t sesSingleASPtpInstance_Example(void);
 
 
 /**
  * @brief Creates the multiple PTP instance.
- * @return int8_t SES return status code
+ * @return int32_t SES return status code
  */
 int32_t sesMultipleASPtpInstance_Example(void);
 
@@ -82,6 +82,16 @@ void sesTransparentClock1588E2E_Example(void);
  * @return None
  */
 void sesGetPtpParameters_Example(int input);
+
+void Ses_doublyAttachedTransparentandOrdinaryClock_HSR(void);
+void Ses_doublyAttachedTransparentandOrdinaryClock_P2P_HSR(void);
+void Ses_doublyAttachedTransparentBoundaryClock_HSR(void);
+void Ses_doublyAttachedTransparentBoundaryClock_P2P_HSR(void);
+void Ses_doublyAttachedTransparentClock_HSR(void);
+void Ses_doublyAttachedTransparentClock_P2P_HSR(void);
+void Ses_DoublyAttachedOrdinaryClock_PRP(void);
+void sesPowerUtilityProfile_TC_OC_Example(void);
+void sesPowerUtilityProfile_TC_BC_Example(void);
 
 
 

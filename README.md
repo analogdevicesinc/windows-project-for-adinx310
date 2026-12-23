@@ -15,42 +15,41 @@ ___
 Ensure your system meets the following prerequisites:
 
 1. **Operating System**: Windows 10 or later.  
-2. **Software**: [e.g., Visual Studio or other dependencies].  
+2. **Software**: Visual Studio 202x with the **Desktop development with C++** workload. Install the MSVC toolset required by the project (v143), or retarget the project to an installed toolset.  
 3. **adinx310 Driver Library**  
 
-   - **3.1** Download the driver library package for **ADIN6310/ADIN3310** from the **[Software Resources](https://www.analog.com/en/products/adin6310.html#software-resources)** section on the **[Product Page](https://www.analog.com/en/products/adin6310.html)**. The same driver package is used for ADIN3310 and ADIN6310. 
-   - **3.2** Copy the driver files to the `/project/adinx310-driver/` folder. The contents of this folder should look like this:  
+   - **3.1** Download the driver library package for **ADIN6310/ADIN3310** from the **[Software Resources](https://www.analog.com/en/products/adin6310.html#software-resources)** section on the **[Product Page](https://www.analog.com/en/products/adin6310.html)**. The same driver package is used for ADIN3310 and ADIN6310.
+   - **3.2** Clone this Windows project to your PC.
+   - **3.3** Copy the driver folders from the downloaded package into the cloned project's `adinx310-driver` folder. Copy these folders from the package's `src` directory:
      - `ses-proxy-srv`  
      - `ses-route-srv`  
      - `ses-tsn-api-srv`  
-     - `ses-windows-port-srv`  
      - `smp-stk`  
      - `tsn-model-srv`  
+   - **3.4** Copy `ses-windows-port-srv` from the package's `examples` directory into `adinx310-driver`. The resulting folder layout should contain all six folders listed above.
 
 4. **External Libraries (Third-party libraries)**  
 
-   - **winpcap/npcap**:  
+   - **For the Ethernet interface - winpcap/npcap**:
      - **4.1** Get the **winpcap** library from: [winpcap](https://www.winpcap.org/devel.htm) (Tested with version 4.1.2).  
      - **4.2** Download WinPcap 4.1.2 Developer's Pack.  
-     - **4.3** Create new folder as winpcap inside lib and paste Include and Lib folders from the downloaded Developer’s pack
-     - **4.4** `npcap` needs to be installed. You can install it through **Wireshark**. When installing NPCAP, ensure that the **Install Npcap in WinPcap API-compatible Mode** check box is selected. 
+     - **4.3** Create `lib/winpcap` and copy the Developer's Pack's `Include` and `Lib` folders into it.
+     - **4.4** Install [Npcap](https://npcap.com/#download). If Wireshark is already installed, you can install Npcap separately; otherwise, it can be installed during Wireshark setup. In either case, select **Install Npcap in WinPcap API-compatible Mode**.
 
-   - **ft42xx/libFT4222**:  [ Required if using SPI interface only ]
+   - **For the SPI interface - FTDI D2XX/libFT4222**: **Required only when using SPI.**
 
      The following dependencies must be resolved to ensure proper functionality when using the **SPI interface**. This Windows project uses the [UMFT4222EV](https://ftdichip.com/products/umft4222ev/) as an SPI dongle which can be plugged directly into the EVAL-ADIN6310EBZ or EVAL-ADIN6310T1LEBZ versions of board.
 
-     - **4.5** Download FT4222 library files from: [FTDI D2XX Drivers](https://ftdichip.com/software-examples/ft4222h-software-examples/)  
-     - **4.6** Download windows example 
-     - **4.7** Copy ftd2xx and LibFT4222 from “LibFT4222-v1.4.7\imports” to the lib folder of the windows project 
-     - **4.8** Copy dll contents of ftd2xx to outside the dll folder. 
-     - **4.9** Copy LibFT4222-64.dll from “lib\LibFT4222\dll\amd64” to the root folder of the project
-     - **5.0** Connect the device to a spare USB port on your PC. If the device is based on an **FT2232** chip, the Microsoft composite device driver is automatically loaded first.  
+     - **4.5** Download the FT4222 Windows example package from [FTDI D2XX Drivers](https://ftdichip.com/software-examples/ft4222h-software-examples/).
+     - **4.6** Copy `ftd2xx` and `LibFT4222` from `LibFT4222-v1.4.8\imports` into the project's `lib` folder.
+     - **4.7** Keep the x64 import libraries and runtime DLLs in their respective architecture folders. For running the program, the required x64 runtime DLLs must also be available beside the built executable; see [Build and Run Troubleshooting](#build-and-run-troubleshooting).
+      - **4.8** Connect the device to a spare USB port on your PC. If the device is based on an **FT2232** chip, the Microsoft composite device driver is automatically loaded first.  
      
 
 
 ## Build Configurations  
 
-The project can be built in the following two configurations:  
+The project can be built in the following two configurations. In Visual Studio, select the matching configuration in the toolbar and verify the project configuration in **Build > Configuration Manager** before building. Do not build using the generic `Debug` configuration when you intend to use Ethernet; `Debug` includes FTDI/libFT4222 dependencies.  
 
 1. **Switch_Ethernet**  
    - In this configuration, SPI-related dependencies (`ft42xx/libFT4222`) are not required.  
@@ -62,6 +61,40 @@ The project can be built in the following two configurations:
    - It works exclusively with the **FT4222 SPI interface**.  
    - Using a different SPI interface will require modifications in the **porting layer** defined in `SES_PORT_interface.h`.  
    - **Note**: While building the project in Switch_SPI configuration, ensure that SES_PORT_ETH_interface.c is excluded from the build
+
+## Build and Run Troubleshooting
+
+### Visual Studio setup and build
+
+The feedback report used Visual Studio 2022. If Visual Studio reports that the v143 build tools are missing (MSB8020), install that toolset through Visual Studio Installer, or retarget the solution to a toolset already installed. The setup assistant may offer to retarget or install missing components:
+
+![Visual Studio setup assistant showing missing or older build components](docs/images/vs-setup-assistant.png)
+
+Ignoring the setup assistant was followed by an unsuccessful build because the v143 toolset could not be found:
+
+![Visual Studio error list reporting missing v143 build tools](docs/images/missing-build-toolset.png)
+
+The report also encountered `ftd2xx.h` missing while building. This can happen when `Debug` is selected, because that project configuration includes FTDI/libFT4222 dependencies. For Ethernet, select the `Switch_Ethernet` **project** configuration and confirm it is active in Configuration Manager. The solution's `SES_Ethernet|x64` entry currently maps to `Switch_SPI|x64`, so verify or correct that mapping before building; selecting the Ethernet solution entry alone may still build the SPI configuration.
+
+![Visual Studio showing the missing ftd2xx.h build error](docs/images/missing-ftd2xx-header.png)
+
+The configuration selector shown in the feedback includes Ethernet and SPI choices:
+
+![Visual Studio configuration selector showing Ethernet and SPI configurations](docs/images/solution-configurations.png)
+
+After the reported user installed the FTDI/libFT4222 dependencies, the project built successfully. This confirms that build succeeded in that setup, but does not establish that the FTDI libraries are needed for a correctly selected Ethernet build.
+
+![Visual Studio output showing a successful build](docs/images/successful-build.png)
+
+### Runtime DLL errors
+
+The feedback report then showed Windows startup errors for `FTD2XX.dll` and `LibFT4222-64.dll`:
+
+![Windows error reporting that FTD2XX.dll is missing](docs/images/missing-ftd2xx-dll.png)
+
+![Windows error reporting that LibFT4222-64.dll is missing](docs/images/missing-libft4222-dll.png)
+
+Copying the contents of `lib/ftd2xx/dll` to the project root did not resolve the reported errors, and the feedback did not include a confirmed runtime fix. Ensure the correct x64 runtime DLLs are available beside the executable in its output directory. If running an Ethernet build, first confirm that the executable was built with `Switch_Ethernet`, not `Debug` or `Switch_SPI`; the solution's current x64 mapping noted above can otherwise select the wrong project configuration.
 
 ## Configuration and Features  
 

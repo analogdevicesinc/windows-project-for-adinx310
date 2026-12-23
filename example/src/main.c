@@ -19,28 +19,58 @@
 #include <Windows.h>
 #include "SES_example_config.h"
 #include "SES_codes.h"
+#include "SES_switch.h"
 
 
 /*Main*/ 
 
 int main(int argc, char* argv[])
 {
-	
-	printf("\n--START SES--\n\n");
+	char ch;
+	int protoSel;
+	printf("\n------------------ ADINx310 Configuration Wizard ------------------\n\n");
 
 	/*Modify CONFIG_OVER_SPI if using SPI*/
 	if (SES_OK == sesConfig()) {
 		sesGetAppInfo_Example();
-		printf("############ Configuring the Switch ###################\n");
-		sesProtocolInitialization_Example();
+		
+		//printf("-----------ADINx310 Protocol Initialization-----------\n");
+		printf("\n");
+		printf("+----------------------------------------------------------+\n");
+		printf("|             ADINx310 Protocol Initialization             |\n");
+		printf("+----------------------------------------------------------+\n");
+		printf("\n");
+		printf("Select Initialization Mode:\n");
+		printf("--------------------------------------------------\n");
+		printf(" 1. Default Configuration\n");
+		printf(" 2. Redundancy Protocol Initialization (HSR/PRP/HSR-Redbox/PRP-Redbox)\n");
+		printf(" 3. Configure as per configuration.h\n");
+		printf("--------------------------------------------------\n");
+
+		scanf("%d", &protoSel);
+		sesProtocolInitialization_Example(protoSel);
+		
+
+		printf("\n\n-------- ADINx310 initialization done -------\n\n");
 	}
 	else {          
-		printf("SES initilization failed !!!!\n");
+		printf("\n-------- ADINx310 initialization failed -------\n");	
 	}
 
- 	printf("\n--END--\n"); 
+	while (1)
+	{
+		printf("\n");
+		printf("Press Q to quit: ");
+		scanf(" %c", &ch);
+		if (ch == 'q' || ch == 'Q')
+			break;
+	}
 
-	
+	printf("Resetting the Switch and Exiting!!\n");
+	SES_SystemReset();
+	Sleep(3000);
+
+ 	printf("\n--END--\n"); 
     return(0);
 }
 

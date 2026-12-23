@@ -25,6 +25,7 @@
 #include "SES_codes.h"
 #include "SES_debug.h"
 #include "SES_configuration.h"
+#include "TSN_ptp.h"
 
 
 
@@ -35,7 +36,8 @@ void sesPtpDeletePtpInstance_Example(uint32_t instanceIndex) {
 }
 
 void sesPtpGetNumberPtpInstances_Example(void) {
-	printf("SES_PtpGetNumberPtpInstances :: %d\n", SES_PtpGetNumberPtpInstances());
+	uint32_t numOfInstances;
+	printf("SES_PtpGetNumberPtpInstances :: %d\n", SES_PtpGetNumberPtpInstances(&numOfInstances));
 }
 
 void sesPtpSetDefaultDs_Example(void) {
@@ -58,7 +60,14 @@ void sesPtpSetDefaultDs_Example(void) {
 	
 }
 
+int32_t getEthPorts() {
 
+	SES_interfaceDescriptor_t interfaceArray[SES_MAX_INTERFACES];
+	SES_MX_GetInterfaces((sesID_t)0, &interfaceArray, sizeof(interfaceArray));
+	//printf("Number of Ports %d\n", interfaceArray[0].numPorts);
+	return interfaceArray[0].numPorts;
+
+}
 
 
 /*
@@ -73,14 +82,16 @@ void sesPtpSetDefaultDs_Example(void) {
  * CMLDS can also be enabled from SES_configuration.h
  * 
  */
-void sesSingleASPtpInstance_Example(void) {
+int32_t sesSingleASPtpInstance_Example(void) {
 
-	
+	int32_t rv = -1;
 	if (SES_OK == SES_PtpStart()) {
 
 		/* Configure CMLDS, Clock identity */
 		const TSN_ptp_init_cmlds_ds_t initDs = { {switchMac[0], switchMac[1], switchMac[2], switchMac[3], switchMac[4], switchMac[5],  0xff, 0xff } };
-		printf("SES_PtpInitCmlds :: %d\n", SES_PtpInitCmlds(&initDs));
+		rv = SES_PtpInitCmlds(&initDs);
+		if (rv != SES_OK) 
+			printf("SES_PtpInitCmlds failed :: %d\n", rv);
 
 		/* Create instance with all ports */
 		TSN_ptp_instance_type_t instanceType = TSN_ptp_instance_type_ptp_relay;
@@ -93,14 +104,17 @@ void sesSingleASPtpInstance_Example(void) {
 		uint16_t numberPtpPorts = 6; 
 		uint16_t linkPortNumber[6] = { 1, 2, 3, 4, 5, 6 }; 
 
-		if (SES_PORT_COUNT == 3) {
+		if (getEthPorts() == 3) {
 			numberPtpPorts = 3;
-			printf("PTP Ports :: %d\n", numberPtpPorts);
 			uint16_t linkPortNumber_3310[3] = { 1, 2, 3 };
-			printf("Create PTP instance ADIN3310 status :: %d\n", SES_PtpCreatePtpInstance(instanceType, numberPtpPorts, linkPortNumber_3310, &initDs_p, &instanceIndex_p));
+			rv = SES_PtpCreatePtpInstance(instanceType, numberPtpPorts, linkPortNumber_3310, &initDs_p, &instanceIndex_p);
+			if (rv != SES_OK)
+				printf("Create PTP instance ADIN3310 failed :: %d\n", rv);
 		}
 		else {
-			printf("Create PTP instance ADIN6310 status :: %d\n", SES_PtpCreatePtpInstance(instanceType, numberPtpPorts, linkPortNumber, &initDs_p, &instanceIndex_p));
+			rv = SES_PtpCreatePtpInstance(instanceType, numberPtpPorts, linkPortNumber, &initDs_p, &instanceIndex_p);
+			if (rv != SES_OK)
+				printf("Create PTP instance ADIN6310 failed :: %d\n", rv);
 		}
 		
 		/* Initialize default_ds */
@@ -109,14 +123,21 @@ void sesSingleASPtpInstance_Example(void) {
 		TSN_ptp_current_ds_t current_ds;
 		TSN_ptp_port_ds_t port_ds;
 
-		printf("SES_PtpGetDefaultDs - %d\n", SES_PtpGetDefaultDs(instanceIndex, &default_ds));
+		
+		rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);	
+		if(rv != SES_OK)
+			printf("SES_PtpGetDefaultDs failed :: %d\n", rv);
 		default_ds.instance_enable = 1;
 		default_ds.gm_capable = 0;
-		printf("SES_PtpSetDefaultDs - %d\n", SES_PtpSetDefaultDs(instanceIndex, &default_ds));
 
+		rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+		if(rv != SES_OK)
+			printf("SES_PtpSetDefaultDs failed :: %d\n", rv);
 
 		/* Enable Instance 1 PTP Ports with P2P delay mechanism */
-		printf("SES_PtpGetPortDs :: %d\n", SES_PtpGetPortDs(instanceIndex, 0, &port_ds));
+		rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+		if(rv != SES_OK)
+			printf("SES_PtpGetPortDs failed :: %d\n", rv);
 		port_ds.delay_mechanism = TSN_ptp_delay_mechanism_p2p;
 		
 		//CMLDS delay configuration 
@@ -125,12 +146,15 @@ void sesSingleASPtpInstance_Example(void) {
 		}
 		
 		port_ds.port_enable = 1;
-		
-		
+				
 		for (int i = 0; i < numberPtpPorts; i++) {
-			printf("Set Port DS for Port :: %d :: %d\n", i, SES_PtpSetPortDs(instanceIndex, i, &port_ds));
+			rv = SES_PtpSetPortDs(instanceIndex, i, &port_ds);
+			if(rv != SES_OK)
+				printf("SES_PtpSetPortDs failed for Port :: %d :: %d\n", i, rv);
 		}
 	}
+
+	return rv;
 }
 
 /*
@@ -464,6 +488,513 @@ void sesTransparentClock1588E2E_Example(void) {
 		txDelay_p = 0;
 	}
 }
+
+// ================================================PIP and PUP profile Examples ================================================================
+
+/* Configure a PIP L3E2E doubly attached hybrid clock for TC+OC operation on an HSR node.
+ * This example uses UDP/IPv4 transport, end-to-end delay, and four PTP ports: HSR ports
+ * 2 and 3 plus internal ports 4094 and 4095.
+ */
+void Ses_doublyAttachedTransparentandOrdinaryClock_HSR(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	uint16_t numberPtpPorts = 4;
+	uint16_t linkPortNumber[4] = { 2,3,4094,4095 };
+	TSN_ptp_timestamp_correction_port_ds_t ds_p;
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP Instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+	.clock_identity = { 0x7A, 0xC6, 0xBB, 0x22, 0x22, 0x22, 0x00, 0x00 },
+	.transport_type = 1,
+	.clock_number = 0,
+	.domain_number = 0,
+	.ptp_ipv4_src_address = {1,0,0,2}
+	};
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_hc, numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+
+	printf("Create PtpCreatePtpInstance%d\n ", rv);
+
+	/* Initialize Deafault Data set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_hc;
+	default_ds.instance_enable = 1;
+	default_ds.priority1 = 128;
+	default_ds.priority2 = 128;
+	default_ds.profile_set = TSN_ptp_profile_set_l3e2e_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+
+	/*PTP port Data set Configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_e2e,
+		port_ds.port_enable = 1;
+
+	/* Per port PTP instance configuration */
+	for (int port = 0; port < 4; port++) {
+		printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n", port, SES_PtpSetPortDs(instanceIndex, port, &port_ds));
+
+	}
+}
+
+/* Configure a PIP L2P2P doubly attached hybrid clock for TC+OC operation on an HSR node.
+ * This example uses Ethernet transport, peer-to-peer delay, and four PTP ports: HSR
+ * ports 2 and 3 plus internal ports 4094 and 4095.
+ */
+void Ses_doublyAttachedTransparentandOrdinaryClock_P2P_HSR(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	uint16_t numberPtpPorts = 4;
+	/*Port 2 and Port 3 are considered and Port A and Port B of HSR Node*/
+	uint16_t linkPortNumber[4] = { 2,3,4094,4095 };
+	TSN_ptp_timestamp_correction_port_ds_t ds_p;
+
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP Instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+	.clock_identity = { 0x7A, 0xC6, 0xBB, 0x22, 0x22, 0x22, 0x00, 0x00 },
+	.transport_type = 0,
+	.clock_number = 0,
+	.domain_number = 0,
+	};
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_hc, numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+
+	printf("Create PtpCreatePtpInstance%d\n ", rv);
+
+	/* Initialize Default Data set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_hc;
+	default_ds.instance_enable = 1;
+	default_ds.priority1 = 128;
+	default_ds.priority2 = 128;
+	default_ds.profile_set = TSN_ptp_profile_set_l2p2p_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+
+	/*PTP port Data set Configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_p2p,
+		port_ds.port_enable = 1;
+
+	/* Per port PTP instance configuration */
+	for (int port = 0; port < 4; port++) {
+		printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n", port, SES_PtpSetPortDs(instanceIndex, port, &port_ds));
+
+	}
+}
+
+
+/* Configure a PIP L3E2E doubly attached hybrid clock for TC+BC operation on an HSR node.
+ * This example uses UDP/IPv4 transport, end-to-end delay, and seven PTP ports: physical
+ * ports 2 through 6 plus internal ports 4094 and 4095.
+ */
+void Ses_doublyAttachedTransparentBoundaryClock_HSR(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	uint16_t numberPtpPorts = 7;
+	uint16_t linkPortNumber[7] = { 2,3,4,5,6,4094,4095 };
+	TSN_ptp_timestamp_correction_port_ds_t ds_p;
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP Instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+	.clock_identity = { 0x7A, 0xC6, 0xBB, 0x11, 0x11, 0x11, 0x00, 0x00 },
+	.transport_type = 1,
+	.clock_number = 0,
+	.domain_number = 0,
+	.ptp_ipv4_src_address = {1,0,0,1}
+	};
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_hc, numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+
+	printf("Create PtpCreatePtpInstance%d\n ", rv);
+
+	/* Initialize Deafault Data set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_hc;
+	default_ds.instance_enable = 1;
+	default_ds.priority1 = 10;
+	default_ds.priority2 = 128;
+	default_ds.profile_set = TSN_ptp_profile_set_l3e2e_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+
+	/*PTP port Data set Configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_e2e,
+		port_ds.port_enable = 1;
+
+	/* Per port PTP instance configuration */
+	for (int port = 0; port < 7; port++) {
+		printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n", port, SES_PtpSetPortDs(instanceIndex, port, &port_ds));
+
+	}
+}
+
+/* Configure a PIP L2P2P doubly attached hybrid clock for TC+BC operation on an HSR node.
+ * This example uses Ethernet transport, peer-to-peer delay, and seven PTP ports: physical
+ * ports 2 through 6 plus internal ports 4094 and 4095.
+ */
+void Ses_doublyAttachedTransparentBoundaryClock_P2P_HSR(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	uint16_t numberPtpPorts = 7;
+	/*Port 2 and Port 3 are considered and Port A and Port B of HSR Node*/
+	uint16_t linkPortNumber[7] = { 2,3,4,5,6,4094,4095 };
+	TSN_ptp_timestamp_correction_port_ds_t ds_p;
+
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP Instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+	.clock_identity = { 0x7A, 0xC6, 0xBB, 0x11, 0x11, 0x11, 0x00, 0x00 },
+	.transport_type = 0,
+	.clock_number = 0,
+	.domain_number = 0,
+	};
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_hc, numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+
+	printf("Create PtpCreatePtpInstance%d\n ", rv);
+
+	/* Initialize Deafault Data set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_hc;
+	default_ds.instance_enable = 1;
+	default_ds.priority1 = 10;
+	default_ds.priority2 = 128;
+	default_ds.profile_set = TSN_ptp_profile_set_l2p2p_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+
+	/*PTP port Data set Configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_p2p,
+		port_ds.port_enable = 1;
+
+	/* Per port PTP instance configuration */
+	for (int port = 0; port < 7; port++) {
+		printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n", port, SES_PtpSetPortDs(instanceIndex, port, &port_ds));
+
+	}
+}
+
+/* Configure a PIP L3E2E doubly attached transparent clock on an HSR node. The instance
+ * uses UDP/IPv4 transport, end-to-end delay, and the two HSR ports 2 and 3.
+ */
+void Ses_doublyAttachedTransparentClock_HSR(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	uint16_t numberPtpPorts = 2;
+	uint16_t linkPortNumber[2] = { 2,3 };
+	TSN_ptp_timestamp_correction_port_ds_t ds_p;
+
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP Instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+	.clock_identity = { 0x7A, 0xC6, 0xBB, 0x33, 0x33, 0x33, 0x00, 0x00 },
+	.transport_type = 1,
+	.clock_number = 0,
+	.domain_number = 0,
+	.ptp_ipv4_src_address = {1,0,0,3}
+	};
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_hc, numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+
+	printf("Create PtpCreatePtpInstance%d\n ", rv);
+
+	/* Initialize Deafault Data set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_hc;
+	default_ds.instance_enable = 1;
+	default_ds.profile_set = TSN_ptp_profile_set_l3e2e_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+
+	/*PTP port Data set Configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_e2e,
+		port_ds.port_enable = 1;
+
+	/* Per port PTP instance configuration */
+	for (int port = 0; port < 2; port++) {
+		printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n", port, SES_PtpSetPortDs(instanceIndex, port, &port_ds));
+
+	}
+}
+
+/* Configure a PIP L2P2P doubly attached transparent clock on an HSR node. The instance
+ * uses Ethernet transport, peer-to-peer delay, and the two HSR ports 2 and 3.
+ */
+void Ses_doublyAttachedTransparentClock_P2P_HSR(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	uint16_t numberPtpPorts = 2;
+	/*Port 2 and Port 3 are considered and Port A and Port B of HSR Node*/
+	uint16_t linkPortNumber[2] = { 2,3 };
+	TSN_ptp_timestamp_correction_port_ds_t ds_p;
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP Instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+	.clock_identity = { 0x7A, 0xC6, 0xBB, 0x33, 0x33, 0x33, 0x00, 0x00 },
+	.transport_type = 0,
+	.clock_number = 0,
+	.domain_number = 0,
+
+	};
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_hc, numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+
+	printf("Create PtpCreatePtpInstance%d\n ", rv);
+
+	/* Initialize Deafault Data set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_hc;
+	default_ds.instance_enable = 1;
+	default_ds.profile_set = TSN_ptp_profile_set_l2p2p_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+	/*PTP port Data set Configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_p2p,
+		port_ds.port_enable = 1;
+
+	/* Per port PTP instance configuration */
+	for (int port = 0; port < 2; port++) {
+		printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n", port, SES_PtpSetPortDs(instanceIndex, port, &port_ds));
+
+	}
+}
+
+
+
+/* Configure a doubly attached ordinary clock for a PRP node using Ethernet transport,
+ * the L2P2P profile, and peer-to-peer delay. PTP ports mapped to link ports 2 and 3 are
+ * paired through the PRP port data-set fields.
+ */
+void Ses_DoublyAttachedOrdinaryClock_PRP(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	uint16_t numberPtpPorts = 2;
+	uint16_t linkPortNumber[2] = { 2,3 };
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP Instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+	.clock_identity = { 0x7A, 0xC6, 0xBB, 0x11, 0x11, 0x11, 0x00, 0x00 },
+	.transport_type = ptp_ethernet,
+	.clock_number = 0,
+	.domain_number = 0,
+	};
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_oc, numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+
+	printf("PtpCreatePtpInstance%d\n ", rv);
+
+	/* Initialize Default Data set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_oc;
+	default_ds.instance_enable = 1;
+	default_ds.priority1 = 128;
+	default_ds.priority2 = 128;
+	default_ds.profile_set = TSN_ptp_profile_set_l2p2p_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+	/*PTP port Data set Configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_p2p,
+		port_ds.port_enable = 1;
+
+	//PRP related parameters
+	port_ds.prp_attachment = TSN_ptp_prp_attachment_doubly_attached_oc_port;
+
+	//PRP paired Port
+	port_ds.prp_paired_port = 3;
+	printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n", 0, SES_PtpSetPortDs(instanceIndex, 0, &port_ds));
+
+	//PRP Paired port
+	port_ds.prp_paired_port = 2;
+	printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n", 0, SES_PtpSetPortDs(instanceIndex, 1, &port_ds));
+
+
+}
+
+
+/* Configure a Power Utility Profile (PUP) doubly attached hybrid clock for TC+OC
+ * operation on an HSR node. This Ethernet instance uses peer-to-peer delay and four PTP
+ * ports: HSR ports 1 and 2 plus internal ports 4094 and 4095.
+ */
+void sesPowerUtilityProfile_TC_OC_Example(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	// Number of ports is 4 for the TC+OC configuration.
+	uint16_t numberPtpPorts = 4;
+	// HSR ring ports and internal ports.
+	uint16_t linkPortNumber[4] = { 2, 3, 4094, 4095 };
+	TSN_ptp_timestamp_correction_port_ds_t ds_p;
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+		.clock_identity = { 0x7A, 0xC6, 0xBB, 0x11, 0x11, 0x11, 0x00, 0x00 },
+		.transport_type = 0,
+		.clock_number = 0,
+		.domain_number = 0,
+	};
+
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_hc,	numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+	printf("Create ptp Instance :: %d\n ", rv);
+
+	/* Initialize Default Data Set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_hc;
+	default_ds.instance_enable = 1;
+	default_ds.priority1 = 10;
+	default_ds.priority2 = 128;
+	default_ds.profile_set = TSN_ptp_profile_set_power_utility_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+	/* PTP port data set configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_p2p;
+	// port_ds.log_announce_interval = 1;
+	port_ds.port_enable = 1;
+
+	/* Per-port PTP instance configuration */
+	for (int port = 0; port < numberPtpPorts; port++) {
+		printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n",
+			port, SES_PtpSetPortDs(instanceIndex, port, &port_ds));
+	}
+}
+
+/* Configure a Power Utility Profile (PUP) doubly attached hybrid clock for TC+BC
+ * operation on an HSR node. This Ethernet instance uses peer-to-peer delay and five PTP
+ * ports mapped to link ports 1, 2, 3, 4094, and 4095.
+ */
+void sesPowerUtilityProfile_TC_BC_Example(void) {
+
+	int32_t rv = 0;
+	uint32_t instanceIndex;
+	TSN_ptp_default_ds_t default_ds;
+	// Number of ports should be greater than 4 for the TC+BC configuration.
+	uint16_t numberPtpPorts = 5;
+	// HSR ring ports, internal ports, and other ports configured as PTP ports.
+	uint16_t linkPortNumber[5] = { 1, 2, 3, 4094, 4095 };
+	TSN_ptp_timestamp_correction_port_ds_t ds_p;
+
+	/* Initialize PTP Stack */
+	if (SES_OK != SES_PtpStart()) {
+		printf("PTP initialization failed !!\n");
+		return;
+	}
+
+	/* Initialize PTP instance and its parameters */
+	TSN_ptp_init_instance_ds_t init_s = {
+		.clock_identity = { 0x7A, 0xC6, 0xBB, 0x11, 0x11, 0x11, 0x00, 0x00 },
+		.transport_type = 0,
+		.clock_number = 0,
+		.domain_number = 0,
+	};
+	rv = SES_PtpCreatePtpInstance(TSN_ptp_instance_type_doubly_attached_hc,
+		numberPtpPorts, linkPortNumber, &init_s, &instanceIndex);
+
+	printf("Create PtpCreatePtpInstance%d\n ", rv);
+
+	/* Initialize Default Data Set */
+	rv = SES_PtpGetDefaultDs(instanceIndex, &default_ds);
+	default_ds.instance_type = TSN_ptp_instance_type_doubly_attached_hc;
+	default_ds.instance_enable = 1;
+	default_ds.priority1 = 10;
+	default_ds.priority2 = 128;
+	default_ds.profile_set = TSN_ptp_profile_set_power_utility_profile;
+	rv = SES_PtpSetDefaultDs(instanceIndex, &default_ds);
+	printf("SES_PtpSetDefaultDs - %d\n", rv);
+
+	/* PTP port data set configuration */
+	TSN_ptp_port_ds_t port_ds;
+	rv = SES_PtpGetPortDs(instanceIndex, 0, &port_ds);
+	port_ds.delay_mechanism = TSN_ptp_delay_mechanism_p2p;
+	port_ds.port_enable = 1;
+
+	/* Per-port PTP instance configuration */
+	for (int port = 0; port < numberPtpPorts; port++) {
+		printf("SES_PtpSetPortDs for Port :: %d and rv :: %d\n",
+			port, SES_PtpSetPortDs(instanceIndex, port, &port_ds));
+	}
+}
+
+
+
 
 void sesTimeSync_Example(void) {
 

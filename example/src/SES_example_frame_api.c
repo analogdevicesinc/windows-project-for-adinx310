@@ -137,7 +137,7 @@ int32_t sesRxSesFramesByMac_Example() {
 	/*Static entry is required to send the packets to AE*/
 	sesL2ReceiveFrameStaticEntry_Example();
 
-	rv = SES_RxSesFramesByMac(macAddress_g, attributeRequest, sesL2RxCallback_Example);
+	rv = SES_RxSesFramesByMac(macAddress_g, attributeRequest, sesL2RxCallback_Example, NULL);
 	printf("Requesting L2 Packet Receive by MAC Address :: %d\n", rv);
 
 	while (1) {
@@ -170,7 +170,7 @@ int32_t sesRxSesFramesByEtype_Example(void) {
 	/*Static entry is required to send the packets to AE*/
 	sesL2ReceiveFrameStaticEntry_Example();
 
-	rv = SES_RxSesFramesByEtype(ethertype, ethertypeMask, matchCount, matchData_p, attributeRequest, sesL2RxCallback_Example);
+	rv = SES_RxSesFramesByEtype(ethertype, ethertypeMask, matchCount, matchData_p, attributeRequest, sesL2RxCallback_Example, NULL);
 	printf("L2 Packet Receive by Ethertype along with other matches :: %d\n", rv); 
 
 	while (1) {
@@ -203,7 +203,7 @@ int32_t sesRxStackProcessorFramesByMac_Example() {
 	int32_t rv = SES_OK;
 	uint8_t macAddress_g[6] = { 0x22, 0x22, 0x22, 0x22, 0x22, 0x22 }; 
 
-	rv = SES_RxStackProcessorFramesByMac(macAddress_g, sesL2RxCallback_Example);
+	rv = SES_RxStackProcessorFramesByMac(macAddress_g, sesL2RxCallback_Example, NULL);
 	printf("Requesting L2 Packet Receive by MAC :: %d\n", rv);
 
 	while (1) {
@@ -218,7 +218,7 @@ int32_t sesRxStackProcessorFramesByEtype_Example() {
 	/*Frames requested with this Ethertype*/
 	uint16_t ethertype = 0x1234; 
 
-	rv = SES_RxStackProcessorFramesByEtype(ethertype, sesL2RxCallback_Example); 
+	rv = SES_RxStackProcessorFramesByEtype(ethertype, sesL2RxCallback_Example, NULL); 
 	printf("SES_RxStackProcessorFramesByEtype rv :: %d\n", rv);
 
 	while (1) {

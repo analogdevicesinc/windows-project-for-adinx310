@@ -46,11 +46,6 @@
 
 //#define ENABLE_SPI
 
-//Switch configuration related controls
-#define SES_PORT_COUNT 6
-
-//Configuration for Field Switch 
-#define  FIELD_SWITCH 0
 
 //Primary MAC address to be assigned to the switch 
 #define SES_PRIMARY_MAC { 0x7A, 0xC6, 0xBB, 0x11, 0x11, 0x11 }
@@ -64,7 +59,6 @@
 *	--> Initialize MSTP
 */
 #define DEFAULT_SWITCH 1
-
 
 
 /* EVENT Example 
@@ -144,8 +138,8 @@
 
 /*FRER Configuration */
 #define FRER 0
-//0: Talker, 1: Listener, 2 Both
-#define FRER_CONFIG 0 
+//0: Talker, 1: Listener
+#define FRER_CONFIG 0
 
 //SendList Example
 #define SENDLIST 0

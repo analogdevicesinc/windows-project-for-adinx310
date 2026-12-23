@@ -27,13 +27,7 @@
 /* Initialize LLDP Stack and Start */
 int32_t sesMstpStackStart_Example(void) {
 	int32_t rv = SES_ERROR;
-	
 	rv = SES_MstpStart();
-	if (rv == SES_OK)
-		printf("MSTP started successfully\n");
-	else 
-		printf("MSTP start fail\n");
-
 	return rv;
 }
 
@@ -57,6 +51,7 @@ int32_t sesMultipleMsti_Example(void){
 	rv = SES_MstpCreateMstInstance(NULL, 12288, 2, &vlanIds2, &mstId2);	
 	rv = SES_MstpStart();
 
+	printf("sesMultipleMsti_Example :: %d\n\r", rv);
 	return rv;
 }
 

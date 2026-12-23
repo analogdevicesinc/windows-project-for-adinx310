@@ -537,18 +537,18 @@ int32_t sesFrerRecoveryStatistics_Example(void) {
 	frerParametersRecovery.TSN_HardwareTableIndices.sequenceRecoveryTblIdx = frerParameters.TSN_HardwareTableIndices.sequenceRecoveryTblIdx;
 	frerParametersRecovery.TSN_sequenceRecovery.port = 0;
 
-	rv = SES_FrerGetSequenceRecoveryStatistics(&frerParametersRecovery);
-	printf("Port :: %d\n", frerParametersRecovery.TSN_sequenceRecovery.port);
-	printf("rxOutOfOrderPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxOutOfOrderPkts);
-	printf("rxRoguePkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxRoguePkts);
-	printf("rxPassedPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxPassedPkts);
-	printf("rxDiscardedPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxDiscardedPkts);
-	printf("rxLostPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxLostPkts);
-	printf("rxTaglessPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxTaglessPkts);
-	printf("rxResets :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxResets);
-	printf("encodeErroredPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.encodeErroredPkts);
+	//rv = SES_FrerGetSequenceRecoveryStatistics(&frerParametersRecovery);
+	//printf("Port :: %d\n", frerParametersRecovery.TSN_sequenceRecovery.port);
+	//printf("rxOutOfOrderPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxOutOfOrderPkts);
+	//printf("rxRoguePkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxRoguePkts);
+	//printf("rxPassedPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxPassedPkts);
+	//printf("rxDiscardedPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxDiscardedPkts);
+	//printf("rxLostPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxLostPkts);
+	//printf("rxTaglessPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxTaglessPkts);
+	//printf("rxResets :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.rxResets);
+	//printf("encodeErroredPkts :: %llu\n", frerParametersRecovery.TSN_perPortPerStreamCounters.encodeErroredPkts);
 
-	printf("sesFrerRecoveryStatistics_Example :: %d\n\r", rv);
+	//printf("sesFrerRecoveryStatistics_Example :: %d\n\r", rv);
 	return rv;
 }
 
@@ -562,11 +562,6 @@ void sesFrer_Example() {
 		break;
 
 	case 1:
-		printf("Configuring FRER Listener :: %d", sesFrerListener_Example());
-		break;
-
-	case 2:
-		printf("Configuring FRER Talker :: %d", sesFrerTalker_Example());
 		printf("Configuring FRER Listener :: %d", sesFrerListener_Example());
 		break;
 

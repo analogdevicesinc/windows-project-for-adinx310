@@ -25,15 +25,17 @@
 
 
 /* Initialize LLDP Stack and Start */
-void sesLldpInit_Example(void) {
-	
+int32_t sesLldpInit_Example(void) {
+	int32_t rv = -1;
 	if (SES_OK == SES_LLDP_Init()) {
 		if (SES_OK == SES_LLDP_Start()) {
-			printf("LLDP started Successfully\n");
+			rv = SES_OK;
 		}
 	}
+	return rv;
+}			
 
-}
+
 
 int32_t sesLldpTxSendNow_Example(void) {
 	int32_t rv = 0;

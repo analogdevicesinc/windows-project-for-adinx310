@@ -35,7 +35,7 @@ int32_t sesConfig(void);
  * @brief Configuration the SES based upon paramters passed in SES_configuration file.
  * 
  */
-void sesProtocolInitialization_Example(void);
+void sesProtocolInitialization_Example(int protoSel);
 
 
 /**
